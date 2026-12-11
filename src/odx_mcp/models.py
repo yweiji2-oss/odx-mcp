@@ -52,6 +52,11 @@ def make_json_safe(value: Any) -> Any:
     return str(value)
 
 
+def real_class_name(obj: Any) -> str:
+    """返回对象真实类名（穿透 odxtools 内部 weakref.ProxyType 代理）。"""
+    return obj.__class__.__name__
+
+
 class DiagLayerSummary(BaseModel):
     """单个诊断层 / ECU 变体的基础摘要信息。"""
 
@@ -63,8 +68,18 @@ class DiagLayerSummary(BaseModel):
     logical_link: str
 
 
+class CompuScaleSummary(BaseModel):
+    """CompuMethod 单条分段缩放或枚举条目摘要。"""
+
+    lower_limit: str | None = None
+    upper_limit: str | None = None
+    scale_factor: float | None = None
+    offset: float | None = None
+    const_value: str | None = None
+
+
 class CompuMethodSummary(BaseModel):
-    """DOP 物理换算规则摘要（线性系数、文本表等）。"""
+    """DOP 物理换算规则摘要（线性系数、多段缩放、文本表等）。"""
 
     category: str
     internal_type: str | None = None
@@ -72,10 +87,33 @@ class CompuMethodSummary(BaseModel):
     scale_factor: float | None = None
     offset: float | None = None
     text_table: dict[str, str] = Field(default_factory=dict)
+    scales: list[CompuScaleSummary] = Field(default_factory=list)
+
+
+class TableRowContract(BaseModel):
+    """TableKey / TableStruct 表中单个行条目的完整契约。"""
+
+    short_name: str
+    long_name: str | None = None
+    key: str | None = None
+    key_hex: str | None = None
+    structure_name: str | None = None
+    parameters: list[ParameterContract] = Field(default_factory=list)
+
+
+class MuxCaseContract(BaseModel):
+    """Multiplexer 多路复用单个分支的契约定义。"""
+
+    short_name: str
+    lower_limit: str | None = None
+    upper_limit: str | None = None
+    is_default: bool = False
+    structure_name: str | None = None
+    parameters: list[ParameterContract] = Field(default_factory=list)
 
 
 class ParameterContract(BaseModel):
-    """UDS 请求或响应中的单个参数契约。"""
+    """UDS 请求或响应中的单个参数契约（支持嵌套结构、表驱动与多路复用）。"""
 
     short_name: str
     long_name: str | None = None
@@ -87,9 +125,27 @@ class ParameterContract(BaseModel):
     coded_value: str | None = None
     physical_default: str | None = None
     dop_name: str | None = None
+    dop_type: str | None = None
     data_type: str | None = None
+    length_type: str | None = None
+    min_length: int | None = None
+    max_length: int | None = None
     unit: str | None = None
     compu_method: CompuMethodSummary | None = None
+    sub_parameters: list[ParameterContract] = Field(default_factory=list)
+    table_name: str | None = None
+    table_key_param: str | None = None
+    table_rows: list[TableRowContract] = Field(default_factory=list)
+    mux_switch_key: str | None = None
+    mux_cases: list[MuxCaseContract] = Field(default_factory=list)
+    dtc_count: int | None = None
+    env_data_param_ref: str | None = None
+    env_data_count: int | None = None
+
+
+ParameterContract.model_rebuild()
+TableRowContract.model_rebuild()
+MuxCaseContract.model_rebuild()
 
 
 class ResponseContract(BaseModel):
@@ -142,6 +198,7 @@ class DecodedMessage(BaseModel):
     message_kind: Literal["request", "positive_response", "negative_response", "unknown"] = "unknown"
     decoded_params: dict[str, Any] = Field(default_factory=dict)
     hint: str | None = None
+    candidates: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class AuditFinding(BaseModel):

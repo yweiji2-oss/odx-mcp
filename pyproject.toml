@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "odx-mcp"
-version = "0.1.0"
+version = "0.2.0"
 description = "100% Local-First ASAM ODX/PDX read-only inspection, UDS decoding and linting MCP Server"
 readme = "README.md"
 license = "MIT"
@@ -38,6 +38,11 @@ dependencies = [
     "mcp>=2.0.0",
     "pydantic>=2.0.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/yweiji2-oss/odx-mcp"
+Repository = "https://github.com/yweiji2-oss/odx-mcp"
+Issues = "https://github.com/yweiji2-oss/odx-mcp/issues"
 
 [project.optional-dependencies]
 dev = [

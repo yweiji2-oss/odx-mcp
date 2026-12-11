@@ -12,7 +12,11 @@ An open-source (MIT), 100% offline MCP server built on `odxtools` to inspect ASA
 
 - **100% Local-First 离线执行**：仅通过本地文件系统读取 `.pdx` / `.odx*` 归档，无任何网络上报或外部 API 调用。
 - **MIT 独立开源包**：仅依赖 `odxtools`、`mcp` 与 `pydantic`，可脱离主仓库独立打包、安装与分发。
-- **5 大只读 MCP 工具**：覆盖 ECU 变体发现、服务/DID 检索、参数与 `CompuMethod` 提取、UDS 十六进制报文解码、数据库缺陷体检。
+- **量产级 ODX/PDX 加固（v0.2.0+）**：
+  - 支持多父层继承冲突自动降级加载与线程安全 LRU 缓存（无条件恢复 `strict_mode`，无 stdio 日志污染）；
+  - 层感知 `TABLE-SNREF`/`DOP-SNREF` 作用域解析，精准提取 `TableKey`/`TableStruct` 表驱动 DID/RID、嵌套 `Structure`、`SCALE_LINEAR` 多段缩放、`MinMaxLengthType`、`Multiplexer`、`EndOfPduField`、`DtcDop` 与 `EnvironmentDataDescription`；
+  - 同 SID 多服务安全解码与多候选排序，避免单分支 `TEXTTABLE` 异常中断整帧解码。
+- **5 大只读 MCP 工具**：覆盖 ECU 变体发现、服务/表行 DID 检索、复杂参数契约提取、UDS 十六进制报文解码、数据库缺陷体检。
 - **白名单契约导出**：提供 Python API `export_whitelist()` 输出确定性服务白名单 JSON，供下游工程与编译工具消费。
 
 ---
@@ -22,10 +26,10 @@ An open-source (MIT), 100% offline MCP server built on `odxtools` to inspect ASA
 | Tool Name | 参数签名 / Arguments | 中文说明 & 典型输出要点 | Description |
 | :--- | :--- | :--- | :--- |
 | `list_diag_layers` | `pdx_path: str` | 列出所有 ECU 变体与诊断层（含 `short_name`、`layer_type`、`service_count`、`is_ecu_variant`、`logical_link`） | List all ECU variants and diagnostic layers in a `.pdx`/`.odx` file |
-| `search_services_and_dids` | `pdx_path: str, ecu: str, query: str` | 按服务短名、长名、语义或十六进制 DID（如 `F190` / `22 F1 90`）检索，返回匹配服务摘要与 `request_prefix_hex` | Search services by short name, description, semantic, or hex DID |
-| `get_service_contract` | `pdx_path: str, ecu: str, service_shortname: str` | 提取请求参数、字节/位偏移、正/负响应字段及 `CompuMethod`（`LINEAR` 系数、`TEXTTABLE` 枚举） | Extract request/response parameters, bit offsets, and CompuMethod scaling |
-| `decode_uds_payload` | `pdx_path: str, ecu: str, raw_hex: str` | 支持 `0x` / 空格 / `-` / `:` 等写法，反解原始 UDS 报文为物理值、服务短名与 `message_kind` | Decode raw UDS hex frames into physical values using ECU definitions |
-| `lint_odx_database` | `pdx_path: str` | 体检空诊断层、缺失 `ECU-VARIANT`、重名服务、缺少 `REQUEST-REF` 或 `ValueParameter` 缺失 DOP 等缺陷，附带修复 `hint` | Audit an ODX/PDX database and return structured findings with actionable hints |
+| `search_services_and_dids` | `pdx_path: str, ecu: str, query: str` | 按服务短名、长名、语义、十六进制 DID（如 `F190` / `22 F1 90`）或表驱动 `TableKey`/`TableRow` 检索，返回匹配服务摘要、`request_prefix_hex` 与 `matched_table_rows` | Search services and table-driven DIDs/RIDs by name, semantic, or hex prefix |
+| `get_service_contract` | `pdx_path: str, ecu: str, service_shortname: str` | 提取请求参数、字节/位偏移、嵌套 `Structure`/`TableRow`/`Multiplexer`/`EndOfPduField`/`DtcDop` 及多段 `CompuMethod`（`LINEAR` / `SCALE_LINEAR` / `TEXTTABLE`） | Extract full parameter trees, table rows, multiplexer cases, and CompuMethod scaling |
+| `decode_uds_payload` | `pdx_path: str, ecu: str, raw_hex: str` | 支持 `0x` / 空格 / `-` / `:` 等写法，跨层作用域安全反解原始 UDS 报文为物理值、服务短名、`message_kind` 及多候选摘要 `candidates` | Safely decode raw UDS hex frames with layer-aware SNREF and multi-candidate ranking |
+| `lint_odx_database` | `pdx_path: str` | 体检加载期继承冲突/断链告警、缺失 `ECU-VARIANT`、重名服务、缺失请求、`ValueParameter` 缺失 DOP 及 `TableKey` 空表/断链等缺陷，附带修复 `hint` | Audit load warnings, missing DOP/Table links, empty tables, and duplicates with hints |
 
 ---
 
@@ -33,7 +37,17 @@ An open-source (MIT), 100% offline MCP server built on `odxtools` to inspect ASA
 
 环境要求：**Python >= 3.11**。
 
-### Windows PowerShell
+### 从 PyPI / uvx 安装（发布上线后）
+
+```powershell
+# 一键安装为 Python 包与 CLI
+pip install odx-mcp
+
+# 或使用 uvx 直接免安装运行（推荐给 MCP 客户端）
+uvx odx-mcp --version
+```
+
+### 从源码安装（Windows PowerShell）
 
 ```powershell
 # 1. 进入 odx-mcp 包目录并创建独立虚拟环境
