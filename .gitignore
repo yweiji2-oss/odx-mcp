@@ -1,0 +1,21 @@
+# Python & virtualenvs
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+dist/
+build/
+
+# Keep only synthetic sample PDX fixture; never commit real vehicle databases
+*.pdx
+*.odx
+*.odx-*
+!tests/fixtures/somersault.pdx
+
+# Local editor/OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
